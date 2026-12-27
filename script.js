@@ -1,88 +1,56 @@
-// TOGGLE CLASS ACTIVE for hamburg
-const navbarNav = document.querySelector(".navbar-nav");
-const hamburger = document.querySelector("#hamburg");
+// Fill these in. Empty values are simply hidden.
+const CONFIG = { web3formsKey: '', instagram: '', email: '' };
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 
-if (hamburger) {
-  hamburger.addEventListener("click", (e) => {
-    e.preventDefault();
-    navbarNav.classList.toggle("active");
-  });
+let lang = 'en';
+const texts = $$('[data-id]').map(el => [el, el.textContent]);
+function setLang(l) {
+  lang = l;
+  texts.forEach(([el, en]) => el.textContent = l === 'id' ? el.dataset.id : en);
+  $('#lang').textContent = l === 'id' ? 'EN' : 'ID';
+  document.documentElement.lang = l;
+  $('#status').textContent = '';
+  try { localStorage.setItem('lang', l); } catch {}
 }
+$('#lang').onclick = () => setLang(lang === 'en' ? 'id' : 'en');
+try { if (localStorage.getItem('lang') === 'id') setLang('id'); } catch {}
 
-// TOGGLE CLASS ACTIVE for search form
-const searchIcon = document.querySelector("#search");
-const searchForm = document.querySelector(".search-form");
-const searchBox = document.querySelector("#search-box");
+$('#menu').onclick = () => $('nav').classList.toggle('open');
+$$('nav a').forEach(a => a.onclick = () => $('nav').classList.remove('open'));
 
-if (searchIcon && searchForm && searchBox) {
-  searchIcon.addEventListener("click", (event) => {
-    event.preventDefault();
-    searchForm.classList.toggle("active");
-    // focus the input when opened
-    if (searchForm.classList.contains("active")) {
-      searchBox.focus();
-    }
-  });
+$('#find').onclick = () => { const f = $('#search'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').focus(); };
+$('#search').onsubmit = e => {
+  e.preventDefault();
+  const q = e.target.querySelector('input').value.trim().toLowerCase();
+  $$('.hit').forEach(el => el.classList.remove('hit'));
+  if (!q) return;
+  const hits = $$('section :is(h1,h2,h3,p,blockquote)').filter(el => el.textContent.toLowerCase().includes(q));
+  hits.forEach(el => el.classList.add('hit'));
+  if (hits[0]) hits[0].scrollIntoView({ block: 'center' });
+  else { const i = e.target.querySelector('input'); i.value = ''; i.placeholder = lang === 'id' ? 'Tidak ditemukan.' : 'No matches found.'; }
+};
 
-  // Use the label as the search submit (keeps HTML unchanged)
-  const searchLabel = document.querySelector(".search-form label");
-  if (searchLabel) {
-    searchLabel.addEventListener("click", (event) => {
-      event.preventDefault();
-      const query = searchBox.value.trim().toLowerCase();
+const pics = $$('.pic img'), box = $('#box'), big = box.querySelector('img');
+let now = 0;
+const show = i => { now = (i + pics.length) % pics.length; big.src = pics[now].src; big.alt = pics[now].alt; };
+pics.forEach((img, i) => img.parentElement.onclick = () => { show(i); box.showModal(); });
+box.onclick = e => { const s = e.target.dataset.s; if (s === '0' || e.target === box) box.close(); else if (s) show(now + +s); };
+box.onkeydown = e => { if (e.key === 'ArrowLeft') show(now - 1); if (e.key === 'ArrowRight') show(now + 1); };
 
-      if (!query) {
-        alert("Please enter a search term.");
-        return;
-      }
+$('#form').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, say = (en, id) => $('#status').textContent = lang === 'id' ? id : en;
+  if (!CONFIG.web3formsKey) return say('The form is not connected yet.', 'Formulir belum terhubung.');
+  say('Sending…', 'Mengirim…');
+  try {
+    const data = new FormData(form);
+    data.append('access_key', CONFIG.web3formsKey);
+    const res = await fetch('https://api.web3forms.com/submit', { method: 'POST', body: data });
+    if (!(await res.json()).success) throw 0;
+    form.reset(); say('Message sent. Thank you!', 'Pesan terkirim. Terima kasih!');
+  } catch { say('Could not send. Please try again.', 'Gagal mengirim. Silakan coba lagi.'); }
+};
 
-      const allElements = document.querySelectorAll("body *");
-      let found = false;
-      allElements.forEach((element) => {
-        if (element.textContent.toLowerCase().includes(query)) {
-          element.scrollIntoView({ behavior: "smooth", block: "center" });
-          const prevBG = element.style.backgroundColor;
-          element.style.backgroundColor = "yellow";
-          setTimeout(() => {
-            element.style.backgroundColor = prevBG || "";
-          }, 2000);
-          found = true;
-        }
-      });
-
-      if (!found) {
-        alert("No matches found.");
-      }
-    });
-  }
-}
-
-// Click outside sidebar to remove nav
-document.addEventListener("click", function (e) {
-  const target = e.target;
-  // if the click isn't inside hamburger or navbar, hide navbar
-  if (
-    hamburger &&
-    navbarNav &&
-    !hamburger.contains(target) &&
-    !navbarNav.contains(target)
-  ) {
-    navbarNav.classList.remove("active");
-  }
-});
-
-// Console check
-console.log("Video gallery loaded successfully.");
-
-// FIXED: YouTube Image Click (safe fallback)
-const ytImage = document.getElementById("youtubeImage");
-if (ytImage) {
-  ytImage.addEventListener("click", function (e) {
-    // if the image is wrapped in an <a>, let it handle navigation;
-    // otherwise navigate to the channel.
-    const parentLink = ytImage.closest("a");
-    if (!parentLink) {
-      window.location.href = "https://www.youtube.com/@KyanuOmarEagan";
-    }
-  });
+for (const [name, url] of [['Instagram', CONFIG.instagram], ['Email', CONFIG.email && 'mailto:' + CONFIG.email]]) {
+  if (url) $('#socials').append(Object.assign(document.createElement('a'), { href: url, textContent: name }));
 }
